@@ -4,8 +4,6 @@ A Composer package that builds accent-insensitive Greek text searches for Larave
 
 ## Installation
 
-In this repository, the root Composer configuration installs the package from `packages/accent-insensitive-greek-query-builder` as a local path dependency. After publishing the package to Packagist, install it in another application with:
-
 ```bash
 composer require g-theodoroy/accent-insensitive-greek-query-builder
 ```
