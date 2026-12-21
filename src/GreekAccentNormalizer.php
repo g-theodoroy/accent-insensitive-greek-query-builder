@@ -5,10 +5,23 @@ namespace AccentInsensitiveGreekQuery;
 use Illuminate\Database\Grammar;
 use LogicException;
 
+/**
+ * Normalizes Greek text and creates database-specific SQL expressions for
+ * accent-insensitive comparisons.
+ */
 class GreekAccentNormalizer
 {
     /**
-     * Remove Greek accent marks and lowercase text unless case sensitivity is requested.
+     * Normalize Greek text for use in a comparison.
+     *
+     * Accent marks and combining diacritics are removed. Unless case sensitivity
+     * is requested, the text is converted to lowercase with UTF-8-aware Unicode
+     * lowercase conversion before accented characters are replaced.
+     *
+     * @param  string  $text  The Greek text to normalize.
+     * @param  bool  $caseSensitive  Whether uppercase and lowercase letters should remain distinct.
+     *
+     * @return string The normalized text.
      */
     public static function normalize(string $text, bool $caseSensitive = false): string
     {
@@ -22,7 +35,11 @@ class GreekAccentNormalizer
     /**
      * Return the Greek accent-to-base-letter replacements used for normalization.
      *
-     * @return array<string, string>
+     * @param  bool  $preserveCase  Whether the map should include uppercase accented
+     *                               Greek letters and their unaccented equivalents.
+     *
+     * @return array<string, string> A mapping of accented characters or combining
+     *                               marks to their normalized replacements.
      */
     public static function accentMap(bool $preserveCase = false): array
     {
@@ -46,7 +63,20 @@ class GreekAccentNormalizer
     }
 
     /**
-     * Build a driver-specific SQL expression that normalizes a column.
+     * Build a driver-specific SQL expression that normalizes a database column.
+     *
+     * SQLite uses one of the package's registered scalar functions. MySQL and
+     * PostgreSQL use nested REPLACE expressions, with LOWER applied when
+     * case-insensitive matching is requested.
+     *
+     * @param  string  $column  The column name or qualified column reference to wrap.
+     * @param  string  $driver  The database driver name, such as sqlite, mysql, or pgsql.
+     * @param  Grammar  $grammar  The connection's SQL grammar used to safely wrap the column.
+     * @param  bool  $caseSensitive  Whether the expression should preserve letter case.
+     *
+     * @return string A SQL expression that produces normalized column values.
+     *
+     * @throws LogicException If the database driver is unsupported.
      */
     public static function normalizedColumnExpression(
         string $column,

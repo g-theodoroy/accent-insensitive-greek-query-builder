@@ -6,13 +6,28 @@ use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 use LogicException;
 
+/**
+ * Provides fluent query helpers for accent-insensitive Greek text searches.
+ */
 class AccentInsensitiveGreekQueryBuilder
 {
     /**
      * Add a grouped, accent-insensitive contains search across the given columns,
      * optionally preserving letter case.
      *
-     * @param  list<string>  $columns
+     * The generated constraint normalizes both the search text and each column
+     * expression, then matches if the normalized search text appears anywhere in
+     * a normalized column value.
+     *
+     * @param  Builder  $query  The Eloquent or query builder instance to constrain.
+     * @param  string  $search  The text to search for.
+     * @param  list<string>  $columns  The database column names to search.
+     * @param  bool  $caseSensitive  Whether accent and letter-case distinctions should be preserved.
+     *
+     * @return Builder The same query builder instance with the grouped search constraint added.
+     *
+     * @throws InvalidArgumentException If no columns are provided.
+     * @throws LogicException If the database driver does not support Greek accent search.
      */
     public static function whereContainsAny(
         Builder $query,
@@ -36,7 +51,14 @@ class AccentInsensitiveGreekQueryBuilder
         $normalized = GreekAccentNormalizer::normalize($search, $caseSensitive);
         $grammar = $connection->getQueryGrammar();
 
-        return $query->where(function (Builder $query) use (
+        /**
+         * Apply the normalized search to each requested column with OR semantics.
+         *
+         * @param  Builder  $query  The grouped query builder instance.
+         *
+         * @return void
+         */
+        $searchConstraint = function (Builder $query) use (
             $columns,
             $caseSensitive,
             $driver,
@@ -58,6 +80,8 @@ class AccentInsensitiveGreekQueryBuilder
 
                 $query->orWhereRaw("{$positionExpression} > 0", [$normalized]);
             }
-        });
+        };
+
+        return $query->where($searchConstraint);
     }
 }
